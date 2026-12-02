@@ -17,21 +17,27 @@ jobs:
         os: [macos-latest, ubuntu-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: scop/common/force-color@cd764f02a4de9ce7f4ada0b921e3ea14c95b39a3 # main
       # No caching as we're expected to run rarely
       - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
         with:
           cache: false
           install-only: true
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v14.0.1
+        with:
+          enable-cache: false
       - name: Run checks
         shell: bash
         run: |
           set -euxo pipefail
           shfmt_docker=$(type docker &>/dev/null && echo shfmt-docker || :)
-          for hook in shfmt shfmt-src $shfmt_docker; do
-            prek try-repo . $hook --files .github/workflows/test-good.sh
-          done
-          for hook in shfmt $shfmt_docker; do
-            ! prek try-repo . $hook --files .github/workflows/test-bad.sh
-            ! git diff --exit-code .github/workflows/test-bad.sh
-            git restore .github/workflows/test-bad.sh
+          for tool in prek "uv tool run pre-commit"; do
+            for hook in shfmt shfmt-src $shfmt_docker; do
+              $tool try-repo . $hook --files .github/workflows/test-good.sh
+            done
+            for hook in shfmt $shfmt_docker; do
+              ! $tool try-repo . $hook --files .github/workflows/test-bad.sh
+              ! git diff --exit-code .github/workflows/test-bad.sh
+              git restore .github/workflows/test-bad.sh
+            done
           done
